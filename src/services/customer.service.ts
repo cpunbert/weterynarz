@@ -13,7 +13,6 @@ export class CustomerService {
     try {
       logger.info("Creating new customer", { email: data.email });
 
-      // Sprawdź czy email już istnieje
       const existingCustomer = await this.repository.findByEmail(data.email);
       if (existingCustomer) {
         throw new Error("Customer with this email already exists");
@@ -64,7 +63,6 @@ export class CustomerService {
         throw new Error("Customer not found");
       }
 
-      // Jeśli zmieniamy email, sprawdź czy nowy email nie jest już zajęty
       if (data.email && data.email !== exists.email) {
         const customerWithEmail = await this.repository.findByEmail(data.email);
         if (customerWithEmail) {

@@ -11,7 +11,6 @@ export class AppointmentController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      // Konwertuj appointmentDate na Date jeśli jest stringiem
       const data = {
         ...req.body,
         appointmentDate:
@@ -89,7 +88,6 @@ export class AppointmentController {
     try {
       const { id } = req.params;
 
-      // Konwertuj appointmentDate jeśli jest w req.body
       const data = { ...req.body };
       if (data.appointmentDate) {
         data.appointmentDate =

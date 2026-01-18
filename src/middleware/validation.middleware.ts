@@ -26,7 +26,6 @@ export const validateAppointmentCreate = (
     return;
   }
 
-  // Basic email validation
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(req.body.ownerEmail)) {
     res.status(400).json({
@@ -36,7 +35,6 @@ export const validateAppointmentCreate = (
     return;
   }
 
-  // Date validation
   const appointmentDate = new Date(req.body.appointmentDate);
   if (isNaN(appointmentDate.getTime()) || appointmentDate <= new Date()) {
     res.status(400).json({
@@ -78,7 +76,6 @@ export const validateAppointmentUpdate = (
     return;
   }
 
-  // Validate email if provided
   if (req.body.ownerEmail) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(req.body.ownerEmail)) {
@@ -102,7 +99,6 @@ export const validateAppointmentUpdate = (
     }
   }
 
-  // Validate status if provided
   if (
     req.body.status &&
     !["scheduled", "completed", "cancelled", "no-show"].includes(
@@ -126,7 +122,6 @@ export const validateIdParam = (
 ): void => {
   const { id } = req.params;
 
-  // Basic UUID validation (simplified)
   const uuidRegex =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

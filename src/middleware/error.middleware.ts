@@ -47,7 +47,6 @@ export const errorHandler = (
     return;
   }
 
-  // Handle specific error types
   if (error.name === "ValidationError") {
     res.status(400).json({
       success: false,
@@ -56,7 +55,6 @@ export const errorHandler = (
     return;
   }
 
-  // Default error
   res.status(500).json({
     success: false,
     error:

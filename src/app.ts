@@ -38,7 +38,6 @@ class App {
   }
 
   private initializeRoutes(): void {
-    // Health check endpoint
     this.app.get("/health", (req: Request, res: Response) => {
       res.status(200).json({
         status: "OK",
@@ -47,17 +46,14 @@ class App {
       });
     });
 
-    // API routes
     this.app.use("/api/customers", customerRoutes);
     this.app.use("/api/pets", petRoutes);
     this.app.use("/api/appointments", appointmentRoutes);
   }
 
   private initializeErrorHandling(): void {
-    // 404 handler
     this.app.use(notFoundHandler);
 
-    // Global error handler
     this.app.use(errorHandler);
   }
 }
