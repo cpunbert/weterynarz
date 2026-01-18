@@ -11,22 +11,22 @@ export class AppointmentService {
 
   async createAppointment(data: CreateAppointmentData): Promise<Appointment> {
     try {
-      logger.info("Creating new appointment", { ownerEmail: data.ownerEmail });
-
-      // Upewnij się, że appointmentDate jest obiektem Date
-      const appointmentDate =
-        data.appointmentDate instanceof Date
-          ? data.appointmentDate
-          : new Date(data.appointmentDate);
+      logger.info("Creating new appointment", {
+        petId: data.petId,
+        customerId: data.customerId,
+      });
 
       // Sprawdzenie czy nie ma konfliktu czasowego (uproszczone)
       const existingAppointments = await this.repository.findAll({
-        startDate: new Date(appointmentDate.getTime() - 30 * 60000), // 30 minut przed
-        endDate: new Date(appointmentDate.getTime() + 30 * 60000), // 30 minut po
+        startDate: new Date(data.appointmentDate.getTime() - 30 * 60000), // 30 minut przed
+        endDate: new Date(data.appointmentDate.getTime() + 30 * 60000), // 30 minut po
+        petId: data.petId,
       });
 
       if (existingAppointments.length > 0) {
-        throw new Error("Time slot conflict. Please choose a different time.");
+        throw new Error(
+          "Time slot conflict for this pet. Please choose a different time.",
+        );
       }
 
       return await this.repository.create(data);
@@ -56,7 +56,8 @@ export class AppointmentService {
     status?: string;
     startDate?: Date;
     endDate?: Date;
-    petType?: string;
+    petId?: string;
+    customerId?: string;
   }): Promise<Appointment[]> {
     try {
       logger.info("Fetching all appointments", { filters });
@@ -69,7 +70,7 @@ export class AppointmentService {
 
   async updateAppointment(
     id: string,
-    data: UpdateAppointmentData
+    data: UpdateAppointmentData,
   ): Promise<Appointment> {
     try {
       logger.info("Updating appointment", { appointmentId: id });
@@ -106,22 +107,6 @@ export class AppointmentService {
       }
     } catch (error) {
       logger.error("Error deleting appointment:", error);
-      throw error;
-    }
-  }
-
-  async getAppointmentsByDateRange(
-    startDate: Date,
-    endDate: Date
-  ): Promise<Appointment[]> {
-    try {
-      logger.info("Fetching appointments by date range", {
-        startDate,
-        endDate,
-      });
-      return await this.repository.findAll({ startDate, endDate });
-    } catch (error) {
-      logger.error("Error fetching appointments by date range:", error);
       throw error;
     }
   }

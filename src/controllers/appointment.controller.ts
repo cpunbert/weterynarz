@@ -8,7 +8,7 @@ export class AppointmentController {
   createAppointment = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       // Konwertuj appointmentDate na Date jeśli jest stringiem
@@ -36,7 +36,7 @@ export class AppointmentController {
   getAppointment = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const { id } = req.params;
@@ -55,20 +55,20 @@ export class AppointmentController {
   getAllAppointments = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
-      const { status, startDate, endDate, petType } = req.query;
+      const { status, startDate, endDate, petId, customerId } = req.query;
 
       const filters: any = {};
       if (status) filters.status = status as string;
-      if (petType) filters.petType = petType as string;
+      if (petId) filters.petId = petId as string;
+      if (customerId) filters.customerId = customerId as string;
       if (startDate) filters.startDate = new Date(startDate as string);
       if (endDate) filters.endDate = new Date(endDate as string);
 
-      const appointments = await this.appointmentService.getAllAppointments(
-        filters
-      );
+      const appointments =
+        await this.appointmentService.getAllAppointments(filters);
 
       res.status(200).json({
         success: true,
@@ -84,7 +84,7 @@ export class AppointmentController {
   updateAppointment = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const { id } = req.params;
@@ -100,7 +100,7 @@ export class AppointmentController {
 
       const appointment = await this.appointmentService.updateAppointment(
         id,
-        data
+        data,
       );
 
       res.status(200).json({
@@ -117,7 +117,7 @@ export class AppointmentController {
   deleteAppointment = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const { id } = req.params;
@@ -136,7 +136,7 @@ export class AppointmentController {
   cancelAppointment = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const { id } = req.params;
@@ -149,50 +149,6 @@ export class AppointmentController {
       });
     } catch (error) {
       logger.error("Controller error - cancelAppointment:", error);
-      next(error);
-    }
-  };
-
-  getAppointmentsByDateRange = async (
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> => {
-    try {
-      const { start, end } = req.query;
-
-      if (!start || !end) {
-        res.status(400).json({
-          success: false,
-          error: "Both start and end dates are required",
-        });
-        return;
-      }
-
-      const startDate = new Date(start as string);
-      const endDate = new Date(end as string);
-
-      if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-        res.status(400).json({
-          success: false,
-          error: "Invalid date format",
-        });
-        return;
-      }
-
-      const appointments =
-        await this.appointmentService.getAppointmentsByDateRange(
-          startDate,
-          endDate
-        );
-
-      res.status(200).json({
-        success: true,
-        count: appointments.length,
-        data: appointments,
-      });
-    } catch (error) {
-      logger.error("Controller error - getAppointmentsByDateRange:", error);
       next(error);
     }
   };

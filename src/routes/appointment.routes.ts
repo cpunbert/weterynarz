@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { AppointmentController } from "../controllers/appointment.controller";
 import { AppointmentService } from "../services/appointment.service";
-import { InMemoryAppointmentRepository } from "../repositories/appointment.repository";
+import { PrismaAppointmentRepository } from "../repositories/appointment.repository";
+import { prisma } from "../database";
 import {
   validateAppointmentCreate,
   validateAppointmentUpdate,
@@ -12,7 +13,7 @@ import {
 const router = Router();
 
 // Initialize dependencies
-const appointmentRepository = new InMemoryAppointmentRepository();
+const appointmentRepository = new PrismaAppointmentRepository(prisma);
 const appointmentService = new AppointmentService(appointmentRepository);
 const appointmentController = new AppointmentController(appointmentService);
 
@@ -21,9 +22,6 @@ router.use(logRequest);
 
 // GET /appointments - Get all appointments (with optional filters)
 router.get("/", appointmentController.getAllAppointments);
-
-// GET /appointments/date-range - Get appointments within date range
-router.get("/date-range", appointmentController.getAppointmentsByDateRange);
 
 // POST /appointments - Create new appointment
 router.post(

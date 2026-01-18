@@ -1,5 +1,7 @@
 import express, { Application, Request, Response, NextFunction } from "express";
 import cors from "cors";
+import customerRoutes from "./routes/customer.routes";
+import petRoutes from "./routes/pet.routes";
 import appointmentRoutes from "./routes/appointment.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
 import { logger } from "./utils/logger";
@@ -21,7 +23,7 @@ class App {
         origin: process.env.CORS_ORIGIN || "*",
         methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
         allowedHeaders: ["Content-Type", "Authorization"],
-      })
+      }),
     );
 
     // Body parsing
@@ -46,6 +48,8 @@ class App {
     });
 
     // API routes
+    this.app.use("/api/customers", customerRoutes);
+    this.app.use("/api/pets", petRoutes);
     this.app.use("/api/appointments", appointmentRoutes);
   }
 
