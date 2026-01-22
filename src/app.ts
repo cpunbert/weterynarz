@@ -1,5 +1,7 @@
 import express, { Application, Request, Response, NextFunction } from "express";
 import cors from "cors";
+import helmet from "helmet";
+import compression from "compression";
 import customerRoutes from "./routes/customer.routes";
 import petRoutes from "./routes/pet.routes";
 import appointmentRoutes from "./routes/appointment.routes";
@@ -17,7 +19,8 @@ class App {
   }
 
   private initializeMiddlewares(): void {
-    // CORS configuration
+    this.app.use(helmet());
+
     this.app.use(
       cors({
         origin: process.env.CORS_ORIGIN || "*",
@@ -26,11 +29,11 @@ class App {
       }),
     );
 
-    // Body parsing
+    this.app.use(compression());
+
     this.app.use(express.json());
     this.app.use(express.urlencoded({ extended: true }));
 
-    // Request logging
     this.app.use((req: Request, res: Response, next: NextFunction) => {
       logger.info(`Incoming request: ${req.method} ${req.path}`);
       next();
