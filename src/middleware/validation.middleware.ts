@@ -6,15 +6,7 @@ export const validateAppointmentCreate = (
   res: Response,
   next: NextFunction,
 ): void => {
-  const requiredFields = [
-    "petName",
-    "petType",
-    "ownerName",
-    "ownerEmail",
-    "ownerPhone",
-    "appointmentDate",
-    "reason",
-  ];
+  const requiredFields = ["appointmentDate", "reason", "petId", "customerId"];
 
   const missingFields = requiredFields.filter((field) => !req.body[field]);
 
@@ -26,20 +18,19 @@ export const validateAppointmentCreate = (
     return;
   }
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(req.body.ownerEmail)) {
+  const appointmentDate = new Date(req.body.appointmentDate);
+  if (isNaN(appointmentDate.getTime())) {
     res.status(400).json({
       success: false,
-      error: "Invalid email format",
+      error: "Invalid appointment date format",
     });
     return;
   }
 
-  const appointmentDate = new Date(req.body.appointmentDate);
-  if (isNaN(appointmentDate.getTime()) || appointmentDate <= new Date()) {
+  if (appointmentDate <= new Date()) {
     res.status(400).json({
       success: false,
-      error: "Appointment date must be a valid future date",
+      error: "Appointment date must be in the future",
     });
     return;
   }
@@ -53,15 +44,12 @@ export const validateAppointmentUpdate = (
   next: NextFunction,
 ): void => {
   const allowedFields = [
-    "petName",
-    "petType",
-    "ownerName",
-    "ownerEmail",
-    "ownerPhone",
     "appointmentDate",
     "reason",
+    "notes",
     "status",
-    "vetNotes",
+    "petId",
+    "customerId",
   ];
 
   const invalidFields = Object.keys(req.body).filter(
@@ -76,24 +64,12 @@ export const validateAppointmentUpdate = (
     return;
   }
 
-  if (req.body.ownerEmail) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(req.body.ownerEmail)) {
-      res.status(400).json({
-        success: false,
-        error: "Invalid email format",
-      });
-      return;
-    }
-  }
-
-  // Validate date if provided
   if (req.body.appointmentDate) {
     const appointmentDate = new Date(req.body.appointmentDate);
-    if (isNaN(appointmentDate.getTime()) || appointmentDate <= new Date()) {
+    if (isNaN(appointmentDate.getTime())) {
       res.status(400).json({
         success: false,
-        error: "Appointment date must be a valid future date",
+        error: "Invalid appointment date format",
       });
       return;
     }
@@ -120,15 +96,24 @@ export const validateIdParam = (
   res: Response,
   next: NextFunction,
 ): void => {
-  const { id } = req.params;
+  const { id, customerId } = req.params;
+  const idToValidate = id || customerId;
+
+  if (!idToValidate) {
+    res.status(400).json({
+      success: false,
+      error: "ID parameter is required",
+    });
+    return;
+  }
 
   const uuidRegex =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  if (!uuidRegex.test(id)) {
+  if (!uuidRegex.test(idToValidate)) {
     res.status(400).json({
       success: false,
-      error: "Invalid appointment ID format",
+      error: "Invalid ID format (must be UUID)",
     });
     return;
   }

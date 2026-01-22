@@ -34,6 +34,16 @@ export class PetService {
     }
   }
 
+  async getAllPets(): Promise<Pet[]> {
+    try {
+      logger.info("Fetching all pets");
+      return await this.repository.findAll();
+    } catch (error) {
+      logger.error("Error fetching all pets:", error);
+      throw error;
+    }
+  }
+
   async getPetsByCustomer(customerId: string): Promise<Pet[]> {
     try {
       logger.info("Fetching pets by customer", { customerId });

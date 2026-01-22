@@ -16,18 +16,26 @@ const petController = new PetController(petService);
 
 router.use(logRequest);
 
+// GET all pets - nowy endpoint
+router.get("/", petController.getAllPets);
+
+// GET pets by customer ID
 router.get(
   "/customer/:customerId",
   validateIdParam,
   petController.getPetsByCustomer,
 );
 
+// CREATE new pet
 router.post("/", petController.createPet);
 
+// GET single pet by ID
 router.get("/:id", validateIdParam, petController.getPet);
 
+// UPDATE pet
 router.put("/:id", validateIdParam, petController.updatePet);
 
+// DELETE pet
 router.delete("/:id", validateIdParam, petController.deletePet);
 
 export default router;

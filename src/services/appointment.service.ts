@@ -16,7 +16,6 @@ export class AppointmentService {
         customerId: data.customerId,
       });
 
-      // Sprawdzenie czy nie ma konfliktu czasowego (uproszczone)
       const existingAppointments = await this.repository.findAll({
         startDate: new Date(data.appointmentDate.getTime() - 30 * 60000), // 30 minut przed
         endDate: new Date(data.appointmentDate.getTime() + 30 * 60000), // 30 minut po

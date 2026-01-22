@@ -43,6 +43,25 @@ export class PetController {
     }
   };
 
+  getAllPets = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const pets = await this.petService.getAllPets();
+
+      res.status(200).json({
+        success: true,
+        count: pets.length,
+        data: pets,
+      });
+    } catch (error) {
+      logger.error("Controller error - getAllPets:", error);
+      next(error);
+    }
+  };
+
   getPetsByCustomer = async (
     req: Request,
     res: Response,

@@ -4,6 +4,7 @@ import { Pet, CreatePetData, UpdatePetData } from "../models/pet.model";
 export interface IPetRepository {
   create(data: CreatePetData): Promise<Pet>;
   findById(id: string): Promise<Pet | null>;
+  findAll(): Promise<Pet[]>;
   findAllByCustomerId(customerId: string): Promise<Pet[]>;
   update(id: string, data: UpdatePetData): Promise<Pet | null>;
   delete(id: string): Promise<boolean>;
@@ -41,6 +42,15 @@ export class PrismaPetRepository implements IPetRepository {
       where: { id },
     });
     return prismaPet ? this.toDomain(prismaPet) : null;
+  }
+
+  async findAll(): Promise<Pet[]> {
+    const prismaPets = await this.prisma.pet.findMany({
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+    return prismaPets.map(this.toDomain);
   }
 
   async findAllByCustomerId(customerId: string): Promise<Pet[]> {
