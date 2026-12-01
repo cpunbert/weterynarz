@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { PetService } from "../services/pet.service";
+import { UpdatePetData } from "../models/pet.model";
+import { paginationFrom } from "../middleware/validation.middleware";
 import { logger } from "../utils/logger";
 
 export class PetController {
@@ -11,7 +13,14 @@ export class PetController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const pet = await this.petService.createPet(req.body);
+      const { name, species, breed, birthDate, customerId } = req.body;
+      const pet = await this.petService.createPet({
+        name,
+        species,
+        breed,
+        birthDate: birthDate ? new Date(birthDate) : undefined,
+        customerId,
+      });
 
       res.status(201).json({
         success: true,
@@ -49,12 +58,15 @@ export class PetController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const pets = await this.petService.getAllPets();
+      const { data, total } = await this.petService.getAllPets(
+        paginationFrom(req),
+      );
 
       res.status(200).json({
         success: true,
-        count: pets.length,
-        data: pets,
+        count: data.length,
+        total,
+        data,
       });
     } catch (error) {
       logger.error("Controller error - getAllPets:", error);
@@ -69,12 +81,16 @@ export class PetController {
   ): Promise<void> => {
     try {
       const { customerId } = req.params;
-      const pets = await this.petService.getPetsByCustomer(customerId);
+      const { data, total } = await this.petService.getPetsByCustomer(
+        customerId,
+        paginationFrom(req),
+      );
 
       res.status(200).json({
         success: true,
-        count: pets.length,
-        data: pets,
+        count: data.length,
+        total,
+        data,
       });
     } catch (error) {
       logger.error("Controller error - getPetsByCustomer:", error);
@@ -89,7 +105,15 @@ export class PetController {
   ): Promise<void> => {
     try {
       const { id } = req.params;
-      const pet = await this.petService.updatePet(id, req.body);
+      const { name, species, breed, birthDate } = req.body;
+
+      const data: UpdatePetData = {};
+      if (name !== undefined) data.name = name;
+      if (species !== undefined) data.species = species;
+      if (breed !== undefined) data.breed = breed;
+      if (birthDate !== undefined) data.birthDate = new Date(birthDate);
+
+      const pet = await this.petService.updatePet(id, data);
 
       res.status(200).json({
         success: true,

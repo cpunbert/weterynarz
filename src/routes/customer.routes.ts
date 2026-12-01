@@ -4,8 +4,10 @@ import { CustomerService } from "../services/customer.service";
 import { PrismaCustomerRepository } from "../repositories/customer.repository";
 import { prisma } from "../database";
 import {
+  validateCustomerCreate,
+  validateCustomerUpdate,
   validateIdParam,
-  logRequest,
+  validateListQuery,
 } from "../middleware/validation.middleware";
 
 const router = Router();
@@ -14,15 +16,18 @@ const customerRepository = new PrismaCustomerRepository(prisma);
 const customerService = new CustomerService(customerRepository);
 const customerController = new CustomerController(customerService);
 
-router.use(logRequest);
+router.get("/", validateListQuery, customerController.getAllCustomers);
 
-router.get("/", customerController.getAllCustomers);
-
-router.post("/", customerController.createCustomer);
+router.post("/", validateCustomerCreate, customerController.createCustomer);
 
 router.get("/:id", validateIdParam, customerController.getCustomer);
 
-router.put("/:id", validateIdParam, customerController.updateCustomer);
+router.put(
+  "/:id",
+  validateIdParam,
+  validateCustomerUpdate,
+  customerController.updateCustomer,
+);
 
 router.delete("/:id", validateIdParam, customerController.deleteCustomer);
 

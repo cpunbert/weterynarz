@@ -1,11 +1,17 @@
 import { PrismaClient, Pet as PrismaPet } from "@prisma/client";
 import { Pet, CreatePetData, UpdatePetData } from "../models/pet.model";
+import { DEFAULT_LIMIT, Pagination } from "../models/pagination.model";
 
 export interface IPetRepository {
   create(data: CreatePetData): Promise<Pet>;
   findById(id: string): Promise<Pet | null>;
-  findAll(): Promise<Pet[]>;
-  findAllByCustomerId(customerId: string): Promise<Pet[]>;
+  findAll(pagination?: Pagination): Promise<Pet[]>;
+  findAllByCustomerId(
+    customerId: string,
+    pagination?: Pagination,
+  ): Promise<Pet[]>;
+  count(): Promise<number>;
+  countByCustomerId(customerId: string): Promise<number>;
   update(id: string, data: UpdatePetData): Promise<Pet | null>;
   delete(id: string): Promise<boolean>;
 }
@@ -44,20 +50,40 @@ export class PrismaPetRepository implements IPetRepository {
     return prismaPet ? this.toDomain(prismaPet) : null;
   }
 
-  async findAll(): Promise<Pet[]> {
+  async findAll(
+    pagination: Pagination = { limit: DEFAULT_LIMIT, offset: 0 },
+  ): Promise<Pet[]> {
     const prismaPets = await this.prisma.pet.findMany({
+      skip: pagination.offset,
+      take: pagination.limit,
       orderBy: {
         createdAt: "desc",
       },
     });
-    return prismaPets.map(this.toDomain);
+    return prismaPets.map((pet) => this.toDomain(pet));
   }
 
-  async findAllByCustomerId(customerId: string): Promise<Pet[]> {
+  async findAllByCustomerId(
+    customerId: string,
+    pagination: Pagination = { limit: DEFAULT_LIMIT, offset: 0 },
+  ): Promise<Pet[]> {
     const prismaPets = await this.prisma.pet.findMany({
       where: { customerId },
+      skip: pagination.offset,
+      take: pagination.limit,
+      orderBy: {
+        createdAt: "desc",
+      },
     });
-    return prismaPets.map(this.toDomain);
+    return prismaPets.map((pet) => this.toDomain(pet));
+  }
+
+  async count(): Promise<number> {
+    return this.prisma.pet.count();
+  }
+
+  async countByCustomerId(customerId: string): Promise<number> {
+    return this.prisma.pet.count({ where: { customerId } });
   }
 
   async update(id: string, data: UpdatePetData): Promise<Pet | null> {

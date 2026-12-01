@@ -10,10 +10,18 @@ export interface Appointment {
   updatedAt: Date;
 }
 
+export interface AppointmentFilters {
+  status?: string;
+  startDate?: Date;
+  endDate?: Date;
+  petId?: string;
+  customerId?: string;
+}
+
 export type CreateAppointmentData = Omit<
   Appointment,
-  "id" | "createdAt" | "updatedAt"
->;
+  "id" | "createdAt" | "updatedAt" | "status"
+> & { status?: Appointment["status"] };
 export type UpdateAppointmentData = Partial<
   Omit<Appointment, "id" | "createdAt" | "updatedAt">
 >;

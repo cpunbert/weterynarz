@@ -1,12 +1,15 @@
-import express, { Application, Request, Response, NextFunction } from "express";
+import express, { Application, Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import compression from "compression";
+import rateLimit from "express-rate-limit";
 import customerRoutes from "./routes/customer.routes";
 import petRoutes from "./routes/pet.routes";
 import appointmentRoutes from "./routes/appointment.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
-import { logger } from "./utils/logger";
+import { logRequest } from "./middleware/validation.middleware";
+import { requireApiKey } from "./middleware/auth.middleware";
+import { env } from "./config/env";
 
 class App {
   public app: Application;
@@ -19,29 +22,51 @@ class App {
   }
 
   private initializeMiddlewares(): void {
+    this.app.disable("x-powered-by");
+
+    // Only trust proxy headers when explicitly enabled; otherwise req.ip can
+    // be spoofed and rate limiting becomes ineffective.
+    if (env.trustProxy) {
+      this.app.set("trust proxy", 1);
+    }
+
     this.app.use(helmet());
 
     this.app.use(
       cors({
-        origin: process.env.CORS_ORIGIN || "*",
+        origin: env.corsOrigins.length > 0 ? env.corsOrigins : false,
         methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
-        allowedHeaders: ["Content-Type", "Authorization"],
+        allowedHeaders: ["Content-Type", "Authorization", "X-API-Key"],
       }),
     );
 
     this.app.use(compression());
 
-    this.app.use(express.json());
-    this.app.use(express.urlencoded({ extended: true }));
+    this.app.use(
+      "/api",
+      rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit: env.rateLimitMax,
+        standardHeaders: "draft-7",
+        legacyHeaders: false,
+        message: {
+          success: false,
+          error: "Too many requests, please try again later.",
+        },
+      }),
+    );
 
-    this.app.use((req: Request, res: Response, next: NextFunction) => {
-      logger.info(`Incoming request: ${req.method} ${req.path}`);
-      next();
-    });
+    this.app.use(logRequest);
+
+    // Authenticate before parsing the body so unauthenticated requests do no
+    // body-parsing work.
+    this.app.use("/api", requireApiKey);
+
+    this.app.use(express.json({ limit: env.jsonBodyLimit }));
   }
 
   private initializeRoutes(): void {
-    this.app.get("/health", (req: Request, res: Response) => {
+    this.app.get("/health", (_req: Request, res: Response) => {
       res.status(200).json({
         status: "OK",
         timestamp: new Date().toISOString(),
@@ -56,7 +81,6 @@ class App {
 
   private initializeErrorHandling(): void {
     this.app.use(notFoundHandler);
-
     this.app.use(errorHandler);
   }
 }

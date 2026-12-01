@@ -3,22 +3,29 @@ import {
   CreateCustomerData,
   UpdateCustomerData,
 } from "../models/customer.model";
+import { Paginated, Pagination } from "../models/pagination.model";
 import { ICustomerRepository } from "../repositories/customer.repository";
+import { ConflictError, NotFoundError } from "../errors";
 import { logger } from "../utils/logger";
 
 export class CustomerService {
   constructor(private repository: ICustomerRepository) {}
 
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
   async createCustomer(data: CreateCustomerData): Promise<Customer> {
     try {
-      logger.info("Creating new customer", { email: data.email });
+      logger.info("Creating new customer");
 
-      const existingCustomer = await this.repository.findByEmail(data.email);
+      const email = this.normalizeEmail(data.email);
+      const existingCustomer = await this.repository.findByEmail(email);
       if (existingCustomer) {
-        throw new Error("Customer with this email already exists");
+        throw new ConflictError("Customer with this email already exists");
       }
 
-      return await this.repository.create(data);
+      return await this.repository.create({ ...data, email });
     } catch (error) {
       logger.error("Error creating customer:", error);
       throw error;
@@ -31,7 +38,7 @@ export class CustomerService {
       const customer = await this.repository.findById(id);
 
       if (!customer) {
-        throw new Error("Customer not found");
+        throw new NotFoundError("Customer not found");
       }
 
       return customer;
@@ -41,10 +48,14 @@ export class CustomerService {
     }
   }
 
-  async getAllCustomers(): Promise<Customer[]> {
+  async getAllCustomers(pagination: Pagination): Promise<Paginated<Customer>> {
     try {
-      logger.info("Fetching all customers");
-      return await this.repository.findAll();
+      logger.info("Fetching customers");
+      const [data, total] = await Promise.all([
+        this.repository.findAll(pagination),
+        this.repository.count(),
+      ]);
+      return { data, total };
     } catch (error) {
       logger.error("Error fetching customers:", error);
       throw error;
@@ -60,19 +71,26 @@ export class CustomerService {
 
       const exists = await this.repository.findById(id);
       if (!exists) {
-        throw new Error("Customer not found");
+        throw new NotFoundError("Customer not found");
       }
 
-      if (data.email && data.email !== exists.email) {
-        const customerWithEmail = await this.repository.findByEmail(data.email);
+      const normalizedData: UpdateCustomerData =
+        data.email !== undefined
+          ? { ...data, email: this.normalizeEmail(data.email) }
+          : data;
+
+      if (normalizedData.email && normalizedData.email !== exists.email) {
+        const customerWithEmail = await this.repository.findByEmail(
+          normalizedData.email,
+        );
         if (customerWithEmail) {
-          throw new Error("Email already in use by another customer");
+          throw new ConflictError("Email already in use by another customer");
         }
       }
 
-      const updated = await this.repository.update(id, data);
+      const updated = await this.repository.update(id, normalizedData);
       if (!updated) {
-        throw new Error("Failed to update customer");
+        throw new NotFoundError("Customer not found");
       }
 
       return updated;
@@ -88,12 +106,12 @@ export class CustomerService {
 
       const exists = await this.repository.findById(id);
       if (!exists) {
-        throw new Error("Customer not found");
+        throw new NotFoundError("Customer not found");
       }
 
       const deleted = await this.repository.delete(id);
       if (!deleted) {
-        throw new Error("Failed to delete customer");
+        throw new NotFoundError("Customer not found");
       }
     } catch (error) {
       logger.error("Error deleting customer:", error);

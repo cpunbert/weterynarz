@@ -1,13 +1,22 @@
 import {
   Appointment,
+  AppointmentFilters,
   CreateAppointmentData,
   UpdateAppointmentData,
 } from "../models/appointment.model";
+import { Paginated, Pagination } from "../models/pagination.model";
 import { IAppointmentRepository } from "../repositories/appointment.repository";
+import { IPetRepository } from "../repositories/pet.repository";
+import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { logger } from "../utils/logger";
 
+const CONFLICT_WINDOW_MS = 30 * 60 * 1000;
+
 export class AppointmentService {
-  constructor(private repository: IAppointmentRepository) {}
+  constructor(
+    private repository: IAppointmentRepository,
+    private petRepository: IPetRepository,
+  ) {}
 
   async createAppointment(data: CreateAppointmentData): Promise<Appointment> {
     try {
@@ -16,19 +25,27 @@ export class AppointmentService {
         customerId: data.customerId,
       });
 
-      const existingAppointments = await this.repository.findAll({
-        startDate: new Date(data.appointmentDate.getTime() - 30 * 60000), // 30 minut przed
-        endDate: new Date(data.appointmentDate.getTime() + 30 * 60000), // 30 minut po
-        petId: data.petId,
-      });
+      const pet = await this.petRepository.findById(data.petId);
+      if (!pet) {
+        throw new NotFoundError("Pet not found");
+      }
 
-      if (existingAppointments.length > 0) {
-        throw new Error(
-          "Time slot conflict for this pet. Please choose a different time.",
+      if (pet.customerId !== data.customerId) {
+        throw new ValidationError("Pet does not belong to the given customer");
+      }
+
+      const appointment = await this.repository.createIfAvailable(
+        data,
+        CONFLICT_WINDOW_MS,
+      );
+
+      if (!appointment) {
+        throw new ConflictError(
+          "Time slot conflict for this pet or customer. Please choose a different time.",
         );
       }
 
-      return await this.repository.create(data);
+      return appointment;
     } catch (error) {
       logger.error("Error creating appointment:", error);
       throw error;
@@ -41,7 +58,7 @@ export class AppointmentService {
       const appointment = await this.repository.findById(id);
 
       if (!appointment) {
-        throw new Error("Appointment not found");
+        throw new NotFoundError("Appointment not found");
       }
 
       return appointment;
@@ -51,16 +68,17 @@ export class AppointmentService {
     }
   }
 
-  async getAllAppointments(filters?: {
-    status?: string;
-    startDate?: Date;
-    endDate?: Date;
-    petId?: string;
-    customerId?: string;
-  }): Promise<Appointment[]> {
+  async getAllAppointments(
+    filters: AppointmentFilters,
+    pagination: Pagination,
+  ): Promise<Paginated<Appointment>> {
     try {
-      logger.info("Fetching all appointments", { filters });
-      return await this.repository.findAll(filters);
+      logger.info("Fetching appointments", { filters });
+      const [data, total] = await Promise.all([
+        this.repository.findAll(filters, pagination),
+        this.repository.count(filters),
+      ]);
+      return { data, total };
     } catch (error) {
       logger.error("Error fetching appointments:", error);
       throw error;
@@ -74,14 +92,28 @@ export class AppointmentService {
     try {
       logger.info("Updating appointment", { appointmentId: id });
 
-      const exists = await this.repository.exists(id);
-      if (!exists) {
-        throw new Error("Appointment not found");
+      const existing = await this.repository.findById(id);
+      if (!existing) {
+        throw new NotFoundError("Appointment not found");
+      }
+
+      if (data.appointmentDate !== undefined) {
+        const updated = await this.repository.updateIfAvailable(
+          id,
+          data,
+          CONFLICT_WINDOW_MS,
+        );
+        if (!updated) {
+          throw new ConflictError(
+            "Time slot conflict for this pet or customer. Please choose a different time.",
+          );
+        }
+        return updated;
       }
 
       const updated = await this.repository.update(id, data);
       if (!updated) {
-        throw new Error("Failed to update appointment");
+        throw new NotFoundError("Appointment not found");
       }
 
       return updated;
@@ -97,12 +129,12 @@ export class AppointmentService {
 
       const exists = await this.repository.exists(id);
       if (!exists) {
-        throw new Error("Appointment not found");
+        throw new NotFoundError("Appointment not found");
       }
 
       const deleted = await this.repository.delete(id);
       if (!deleted) {
-        throw new Error("Failed to delete appointment");
+        throw new NotFoundError("Appointment not found");
       }
     } catch (error) {
       logger.error("Error deleting appointment:", error);

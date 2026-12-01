@@ -2,23 +2,30 @@ import { Router } from "express";
 import { AppointmentController } from "../controllers/appointment.controller";
 import { AppointmentService } from "../services/appointment.service";
 import { PrismaAppointmentRepository } from "../repositories/appointment.repository";
+import { PrismaPetRepository } from "../repositories/pet.repository";
 import { prisma } from "../database";
 import {
   validateAppointmentCreate,
   validateAppointmentUpdate,
+  validateAppointmentQuery,
   validateIdParam,
-  logRequest,
 } from "../middleware/validation.middleware";
 
 const router = Router();
 
 const appointmentRepository = new PrismaAppointmentRepository(prisma);
-const appointmentService = new AppointmentService(appointmentRepository);
+const petRepository = new PrismaPetRepository(prisma);
+const appointmentService = new AppointmentService(
+  appointmentRepository,
+  petRepository,
+);
 const appointmentController = new AppointmentController(appointmentService);
 
-router.use(logRequest);
-
-router.get("/", appointmentController.getAllAppointments);
+router.get(
+  "/",
+  validateAppointmentQuery,
+  appointmentController.getAllAppointments,
+);
 
 router.post(
   "/",

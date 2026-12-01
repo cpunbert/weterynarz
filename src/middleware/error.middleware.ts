@@ -1,56 +1,81 @@
 import { Request, Response, NextFunction } from "express";
+import { AppError } from "../errors";
+import { env } from "../config/env";
 import { logger } from "../utils/logger";
 
-export class AppError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number = 500,
-    public isOperational: boolean = true,
-  ) {
-    super(message);
-    this.name = this.constructor.name;
-    Error.captureStackTrace(this, this.constructor);
-  }
-}
+export {
+  AppError,
+  NotFoundError,
+  ValidationError,
+  ConflictError,
+} from "../errors";
 
-export class NotFoundError extends AppError {
-  constructor(message: string = "Resource not found") {
-    super(message, 404);
-  }
-}
+type HttpError = Error & {
+  status?: number;
+  statusCode?: number;
+  code?: string;
+  type?: string;
+};
 
-export class ValidationError extends AppError {
-  constructor(message: string = "Validation failed") {
-    super(message, 400);
-  }
-}
+const PRISMA_STATUS: Record<string, number> = {
+  P2002: 409, // unique constraint failed
+  P2003: 409, // foreign key constraint failed (e.g. deleting a parent row)
+  P2025: 404, // record to update/delete does not exist
+};
 
 export const errorHandler = (
-  error: Error | AppError,
+  error: HttpError,
   req: Request,
   res: Response,
   next: NextFunction,
 ): void => {
   logger.error("Error occurred:", {
     error: error.message,
-    stack: error.stack,
     path: req.path,
     method: req.method,
+    stack: error.stack,
   });
+
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
 
   if (error instanceof AppError) {
     res.status(error.statusCode).json({
       success: false,
       error: error.message,
-      ...(process.env.NODE_ENV === "development" && { stack: error.stack }),
+      ...(env.nodeEnv === "development" && { stack: error.stack }),
     });
     return;
   }
 
-  if (error.name === "ValidationError") {
+  // body-parser errors (malformed JSON, payload too large) carry an HTTP status.
+  const httpStatus = error.status ?? error.statusCode;
+  if (typeof httpStatus === "number" && httpStatus >= 400 && httpStatus < 500) {
+    res.status(httpStatus).json({
+      success: false,
+      error:
+        httpStatus === 413 ? "Request body too large" : "Invalid request body",
+    });
+    return;
+  }
+
+  if (error.name === "PrismaClientValidationError") {
     res.status(400).json({
       success: false,
-      error: "Validation failed",
+      error: "Invalid request data",
+    });
+    return;
+  }
+
+  if (error.code && PRISMA_STATUS[error.code]) {
+    res.status(PRISMA_STATUS[error.code]).json({
+      success: false,
+      error:
+        PRISMA_STATUS[error.code] === 404
+          ? "Resource not found"
+          : "Request conflicts with the current state of the resource",
     });
     return;
   }
@@ -58,9 +83,7 @@ export const errorHandler = (
   res.status(500).json({
     success: false,
     error:
-      process.env.NODE_ENV === "production"
-        ? "Internal server error"
-        : error.message,
+      env.nodeEnv === "development" ? error.message : "Internal server error",
   });
 };
 

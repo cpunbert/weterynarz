@@ -1,9 +1,15 @@
 import { Pet, CreatePetData, UpdatePetData } from "../models/pet.model";
+import { Paginated, Pagination } from "../models/pagination.model";
 import { IPetRepository } from "../repositories/pet.repository";
+import { ICustomerRepository } from "../repositories/customer.repository";
+import { NotFoundError, ValidationError } from "../errors";
 import { logger } from "../utils/logger";
 
 export class PetService {
-  constructor(private repository: IPetRepository) {}
+  constructor(
+    private repository: IPetRepository,
+    private customerRepository: ICustomerRepository,
+  ) {}
 
   async createPet(data: CreatePetData): Promise<Pet> {
     try {
@@ -11,6 +17,12 @@ export class PetService {
         name: data.name,
         customerId: data.customerId,
       });
+
+      const customer = await this.customerRepository.findById(data.customerId);
+      if (!customer) {
+        throw new ValidationError("Customer not found");
+      }
+
       return await this.repository.create(data);
     } catch (error) {
       logger.error("Error creating pet:", error);
@@ -24,7 +36,7 @@ export class PetService {
       const pet = await this.repository.findById(id);
 
       if (!pet) {
-        throw new Error("Pet not found");
+        throw new NotFoundError("Pet not found");
       }
 
       return pet;
@@ -34,20 +46,37 @@ export class PetService {
     }
   }
 
-  async getAllPets(): Promise<Pet[]> {
+  async getAllPets(pagination: Pagination): Promise<Paginated<Pet>> {
     try {
-      logger.info("Fetching all pets");
-      return await this.repository.findAll();
+      logger.info("Fetching pets");
+      const [data, total] = await Promise.all([
+        this.repository.findAll(pagination),
+        this.repository.count(),
+      ]);
+      return { data, total };
     } catch (error) {
       logger.error("Error fetching all pets:", error);
       throw error;
     }
   }
 
-  async getPetsByCustomer(customerId: string): Promise<Pet[]> {
+  async getPetsByCustomer(
+    customerId: string,
+    pagination: Pagination,
+  ): Promise<Paginated<Pet>> {
     try {
       logger.info("Fetching pets by customer", { customerId });
-      return await this.repository.findAllByCustomerId(customerId);
+
+      const customer = await this.customerRepository.findById(customerId);
+      if (!customer) {
+        throw new NotFoundError("Customer not found");
+      }
+
+      const [data, total] = await Promise.all([
+        this.repository.findAllByCustomerId(customerId, pagination),
+        this.repository.countByCustomerId(customerId),
+      ]);
+      return { data, total };
     } catch (error) {
       logger.error("Error fetching pets by customer:", error);
       throw error;
@@ -60,12 +89,12 @@ export class PetService {
 
       const exists = await this.repository.findById(id);
       if (!exists) {
-        throw new Error("Pet not found");
+        throw new NotFoundError("Pet not found");
       }
 
       const updated = await this.repository.update(id, data);
       if (!updated) {
-        throw new Error("Failed to update pet");
+        throw new NotFoundError("Pet not found");
       }
 
       return updated;
@@ -81,12 +110,12 @@ export class PetService {
 
       const exists = await this.repository.findById(id);
       if (!exists) {
-        throw new Error("Pet not found");
+        throw new NotFoundError("Pet not found");
       }
 
       const deleted = await this.repository.delete(id);
       if (!deleted) {
-        throw new Error("Failed to delete pet");
+        throw new NotFoundError("Pet not found");
       }
     } catch (error) {
       logger.error("Error deleting pet:", error);

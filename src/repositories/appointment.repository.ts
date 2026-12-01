@@ -1,21 +1,33 @@
-import { PrismaClient, Appointment as PrismaAppointment } from "@prisma/client";
+import {
+  PrismaClient,
+  Prisma,
+  Appointment as PrismaAppointment,
+} from "@prisma/client";
 import {
   Appointment,
+  AppointmentFilters,
   CreateAppointmentData,
   UpdateAppointmentData,
 } from "../models/appointment.model";
+import { DEFAULT_LIMIT, Pagination } from "../models/pagination.model";
 
 export interface IAppointmentRepository {
-  create(data: CreateAppointmentData): Promise<Appointment>;
+  createIfAvailable(
+    data: CreateAppointmentData,
+    windowMs: number,
+  ): Promise<Appointment | null>;
   findById(id: string): Promise<Appointment | null>;
-  findAll(filters?: {
-    status?: string;
-    startDate?: Date;
-    endDate?: Date;
-    petId?: string;
-    customerId?: string;
-  }): Promise<Appointment[]>;
+  findAll(
+    filters?: AppointmentFilters,
+    pagination?: Pagination,
+  ): Promise<Appointment[]>;
+  count(filters?: AppointmentFilters): Promise<number>;
   update(id: string, data: UpdateAppointmentData): Promise<Appointment | null>;
+  updateIfAvailable(
+    id: string,
+    data: UpdateAppointmentData,
+    windowMs: number,
+  ): Promise<Appointment | null>;
   delete(id: string): Promise<boolean>;
   exists(id: string): Promise<boolean>;
 }
@@ -34,10 +46,7 @@ export class PrismaAppointmentRepository implements IAppointmentRepository {
       reason: prismaAppointment.reason,
       notes: prismaAppointment.notes || undefined,
       status: prismaAppointment.status as
-        | "scheduled"
-        | "completed"
-        | "cancelled"
-        | "no-show",
+        "scheduled" | "completed" | "cancelled" | "no-show",
       petId: prismaAppointment.petId,
       customerId: prismaAppointment.customerId,
       createdAt: prismaAppointment.createdAt,
@@ -45,14 +54,73 @@ export class PrismaAppointmentRepository implements IAppointmentRepository {
     };
   }
 
-  async create(data: CreateAppointmentData): Promise<Appointment> {
-    const prismaAppointment = await this.prisma.appointment.create({
-      data: {
-        ...data,
-        status: data.status || "scheduled",
-      },
+  async createIfAvailable(
+    data: CreateAppointmentData,
+    windowMs: number,
+  ): Promise<Appointment | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const start = new Date(data.appointmentDate.getTime() - windowMs);
+      const end = new Date(data.appointmentDate.getTime() + windowMs);
+
+      const conflict = await tx.appointment.findFirst({
+        where: {
+          status: { not: "cancelled" },
+          OR: [{ petId: data.petId }, { customerId: data.customerId }],
+          appointmentDate: { gte: start, lte: end },
+        },
+        select: { id: true },
+      });
+
+      if (conflict) {
+        return null;
+      }
+
+      const prismaAppointment = await tx.appointment.create({
+        data: {
+          ...data,
+          status: data.status || "scheduled",
+        },
+      });
+
+      return this.toDomain(prismaAppointment);
     });
-    return this.toDomain(prismaAppointment);
+  }
+
+  async updateIfAvailable(
+    id: string,
+    data: UpdateAppointmentData,
+    windowMs: number,
+  ): Promise<Appointment | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.appointment.findUnique({ where: { id } });
+      if (!existing) {
+        return null;
+      }
+
+      const appointmentDate = data.appointmentDate ?? existing.appointmentDate;
+      const start = new Date(appointmentDate.getTime() - windowMs);
+      const end = new Date(appointmentDate.getTime() + windowMs);
+
+      const conflict = await tx.appointment.findFirst({
+        where: {
+          id: { not: id },
+          status: { not: "cancelled" },
+          OR: [{ petId: existing.petId }, { customerId: existing.customerId }],
+          appointmentDate: { gte: start, lte: end },
+        },
+        select: { id: true },
+      });
+
+      if (conflict) {
+        return null;
+      }
+
+      const prismaAppointment = await tx.appointment.update({
+        where: { id },
+        data,
+      });
+      return this.toDomain(prismaAppointment);
+    });
   }
 
   async findById(id: string): Promise<Appointment | null> {
@@ -62,14 +130,10 @@ export class PrismaAppointmentRepository implements IAppointmentRepository {
     return prismaAppointment ? this.toDomain(prismaAppointment) : null;
   }
 
-  async findAll(filters?: {
-    status?: string;
-    startDate?: Date;
-    endDate?: Date;
-    petId?: string;
-    customerId?: string;
-  }): Promise<Appointment[]> {
-    const where: any = {};
+  private buildWhere(
+    filters?: AppointmentFilters,
+  ): Prisma.AppointmentWhereInput {
+    const where: Prisma.AppointmentWhereInput = {};
 
     if (filters) {
       if (filters.status) {
@@ -92,14 +156,27 @@ export class PrismaAppointmentRepository implements IAppointmentRepository {
       }
     }
 
+    return where;
+  }
+
+  async findAll(
+    filters?: AppointmentFilters,
+    pagination: Pagination = { limit: DEFAULT_LIMIT, offset: 0 },
+  ): Promise<Appointment[]> {
     const prismaAppointments = await this.prisma.appointment.findMany({
-      where,
+      where: this.buildWhere(filters),
+      skip: pagination.offset,
+      take: pagination.limit,
       orderBy: {
         appointmentDate: "asc",
       },
     });
 
-    return prismaAppointments.map(this.toDomain);
+    return prismaAppointments.map((appointment) => this.toDomain(appointment));
+  }
+
+  async count(filters?: AppointmentFilters): Promise<number> {
+    return this.prisma.appointment.count({ where: this.buildWhere(filters) });
   }
 
   async update(

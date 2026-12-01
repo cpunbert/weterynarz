@@ -1,5 +1,11 @@
 import { Request, Response, NextFunction } from "express";
 import { AppointmentService } from "../services/appointment.service";
+import {
+  AppointmentFilters,
+  CreateAppointmentData,
+  UpdateAppointmentData,
+} from "../models/appointment.model";
+import { paginationFrom } from "../middleware/validation.middleware";
 import { logger } from "../utils/logger";
 
 export class AppointmentController {
@@ -11,12 +17,15 @@ export class AppointmentController {
     next: NextFunction,
   ): Promise<void> => {
     try {
-      const data = {
-        ...req.body,
-        appointmentDate:
-          req.body.appointmentDate instanceof Date
-            ? req.body.appointmentDate
-            : new Date(req.body.appointmentDate),
+      const { appointmentDate, reason, notes, petId, customerId } = req.body;
+
+      const data: CreateAppointmentData = {
+        appointmentDate: new Date(appointmentDate),
+        reason,
+        notes,
+        status: "scheduled",
+        petId,
+        customerId,
       };
 
       const appointment = await this.appointmentService.createAppointment(data);
@@ -59,20 +68,24 @@ export class AppointmentController {
     try {
       const { status, startDate, endDate, petId, customerId } = req.query;
 
-      const filters: any = {};
-      if (status) filters.status = status as string;
-      if (petId) filters.petId = petId as string;
-      if (customerId) filters.customerId = customerId as string;
-      if (startDate) filters.startDate = new Date(startDate as string);
-      if (endDate) filters.endDate = new Date(endDate as string);
+      const filters: AppointmentFilters = {};
+      if (typeof status === "string") filters.status = status;
+      if (typeof petId === "string") filters.petId = petId;
+      if (typeof customerId === "string") filters.customerId = customerId;
+      if (typeof startDate === "string")
+        filters.startDate = new Date(startDate);
+      if (typeof endDate === "string") filters.endDate = new Date(endDate);
 
-      const appointments =
-        await this.appointmentService.getAllAppointments(filters);
+      const { data, total } = await this.appointmentService.getAllAppointments(
+        filters,
+        paginationFrom(req),
+      );
 
       res.status(200).json({
         success: true,
-        count: appointments.length,
-        data: appointments,
+        count: data.length,
+        total,
+        data,
       });
     } catch (error) {
       logger.error("Controller error - getAllAppointments:", error);
@@ -88,13 +101,15 @@ export class AppointmentController {
     try {
       const { id } = req.params;
 
-      const data = { ...req.body };
-      if (data.appointmentDate) {
-        data.appointmentDate =
-          data.appointmentDate instanceof Date
-            ? data.appointmentDate
-            : new Date(data.appointmentDate);
+      const { appointmentDate, reason, notes, status } = req.body;
+
+      const data: UpdateAppointmentData = {};
+      if (appointmentDate !== undefined) {
+        data.appointmentDate = new Date(appointmentDate);
       }
+      if (reason !== undefined) data.reason = reason;
+      if (notes !== undefined) data.notes = notes;
+      if (status !== undefined) data.status = status;
 
       const appointment = await this.appointmentService.updateAppointment(
         id,

@@ -4,12 +4,14 @@ import {
   CreateCustomerData,
   UpdateCustomerData,
 } from "../models/customer.model";
+import { DEFAULT_LIMIT, Pagination } from "../models/pagination.model";
 
 export interface ICustomerRepository {
   create(data: CreateCustomerData): Promise<Customer>;
   findById(id: string): Promise<Customer | null>;
   findByEmail(email: string): Promise<Customer | null>;
-  findAll(): Promise<Customer[]>;
+  findAll(pagination?: Pagination): Promise<Customer[]>;
+  count(): Promise<number>;
   update(id: string, data: UpdateCustomerData): Promise<Customer | null>;
   delete(id: string): Promise<boolean>;
 }
@@ -54,9 +56,19 @@ export class PrismaCustomerRepository implements ICustomerRepository {
     return prismaCustomer ? this.toDomain(prismaCustomer) : null;
   }
 
-  async findAll(): Promise<Customer[]> {
-    const prismaCustomers = await this.prisma.customer.findMany();
-    return prismaCustomers.map(this.toDomain);
+  async findAll(
+    pagination: Pagination = { limit: DEFAULT_LIMIT, offset: 0 },
+  ): Promise<Customer[]> {
+    const prismaCustomers = await this.prisma.customer.findMany({
+      skip: pagination.offset,
+      take: pagination.limit,
+      orderBy: { createdAt: "desc" },
+    });
+    return prismaCustomers.map((customer) => this.toDomain(customer));
+  }
+
+  async count(): Promise<number> {
+    return this.prisma.customer.count();
   }
 
   async update(id: string, data: UpdateCustomerData): Promise<Customer | null> {
