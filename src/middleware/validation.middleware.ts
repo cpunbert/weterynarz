@@ -9,7 +9,7 @@ import { logger } from "../utils/logger";
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^\+?[0-9][0-9 ()-]{5,19}$/;
+const PHONE_REGEX = /^\+?[0-9][0-9 ().-]{5,24}$/;
 
 export const APPOINTMENT_STATUSES = [
   "scheduled",

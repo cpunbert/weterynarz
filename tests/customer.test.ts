@@ -84,6 +84,23 @@ describe("POST /api/customers", () => {
 
     expect(res.status).toBe(409);
   });
+
+  it("accepts common phone formats", async () => {
+    const dotted = await api()
+      .post("/api/customers")
+      .send({ ...validCustomer(), phone: "+1.555.123.4567" });
+
+    const spaced = await api()
+      .post("/api/customers")
+      .send({
+        ...validCustomer(),
+        email: uniqueEmail(),
+        phone: "+1 (555) 123-4567",
+      });
+
+    expect(dotted.status).toBe(201);
+    expect(spaced.status).toBe(201);
+  });
 });
 
 describe("GET /api/customers", () => {
