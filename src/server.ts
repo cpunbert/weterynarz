@@ -48,3 +48,12 @@ const shutdown = async (signal: NodeJS.Signals) => {
 
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
+
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled promise rejection:", reason);
+});
+
+process.on("uncaughtException", (error) => {
+  logger.error("Uncaught exception:", error);
+  void shutdown("SIGTERM");
+});

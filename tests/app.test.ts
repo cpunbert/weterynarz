@@ -10,6 +10,13 @@ describe("application hardening", () => {
     expect(res.body.status).toBe("OK");
   });
 
+  it("serves a readiness check backed by the database", async () => {
+    const res = await request(app).get("/ready");
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("READY");
+  });
+
   it("does not expose x-powered-by", async () => {
     const res = await request(app).get("/health");
 

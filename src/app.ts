@@ -10,6 +10,8 @@ import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
 import { logRequest } from "./middleware/validation.middleware";
 import { requireApiKey } from "./middleware/auth.middleware";
 import { env } from "./config/env";
+import { prisma } from "./database";
+import { logger } from "./utils/logger";
 
 class App {
   public app: Application;
@@ -72,6 +74,22 @@ class App {
         timestamp: new Date().toISOString(),
         service: "Vet Appointment API",
       });
+    });
+
+    this.app.get("/ready", async (_req: Request, res: Response) => {
+      try {
+        await prisma.$queryRaw`SELECT 1`;
+        res.status(200).json({
+          status: "READY",
+          timestamp: new Date().toISOString(),
+        });
+      } catch (error) {
+        logger.error("Readiness check failed:", error);
+        res.status(503).json({
+          status: "NOT_READY",
+          timestamp: new Date().toISOString(),
+        });
+      }
     });
 
     this.app.use("/api/customers", customerRoutes);

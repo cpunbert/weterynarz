@@ -17,8 +17,9 @@ npm run db:seed
 npm run dev
 ```
 
-The API listens on `http://localhost:3000` by default. Health check:
-`GET /health`.
+The API listens on `http://localhost:3000` by default. `GET /health` is a
+liveness check (no dependencies); `GET /ready` checks the database and returns
+`503` when it is unreachable.
 
 ## Authentication
 
@@ -127,7 +128,8 @@ UUIDs; `startDate`/`endDate` must be valid dates with `startDate <= endDate`.
 | `API_KEYS` | _(none)_ | Comma-separated API keys. Empty rejects all `/api` requests |
 | `TRUST_PROXY` | `false` | Set `true` only behind a trusted reverse proxy |
 | `JSON_BODY_LIMIT` | `100kb` | Maximum JSON request body size |
-| `RATE_LIMIT_MAX` | `100` | Requests per 15-minute window |
+| `RATE_LIMIT_MAX` | `100` | Requests per 15-minute window (per process) |
+| `LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug`, or `silent` |
 
 ## Tests
 
@@ -147,5 +149,8 @@ so treat the key as a staff credential. Rotate keys by listing the new key in
 
 Input validation, mass-assignment protection, CORS defaults, rate limiting,
 request-body limits, and centralized error handling are in place. Rate limiting
-applies to `/api`; `/health` is exempt so probes are not throttled. Do not
-expose the API publicly without TLS and key management.
+applies to `/api`; `/health` and `/ready` are exempt so probes are not throttled.
+The limiter uses in-memory state, so each process has its own counter (use a
+shared store if you run multiple instances). Logs redact email, phone, tokens,
+API keys, and similar fields, and emit JSON in production. Do not expose the API
+publicly without TLS and key management.
